@@ -16,6 +16,16 @@
       "import": "./dist/stringify.js",
       "types": "./dist/stringify.d.ts",
       "default": "./dist/stringify.js"
+    },
+    "./parseAsync_experimental": {
+      "import": "./dist/parseAsync_experimental.js",
+      "types": "./dist/parseAsync_experimental.d.ts",
+      "default": "./dist/parseAsync_experimental.js"
+    },
+    "./stringifyAsync_experimental": {
+      "import": "./dist/stringifyAsync_experimental.js",
+      "types": "./dist/stringifyAsync_experimental.d.ts",
+      "default": "./dist/stringifyAsync_experimental.js"
     }
   },
   "scripts": {
