@@ -102,7 +102,7 @@ function serialize(root: unknown, options: Options): Serialize {
       path.push(i)
       const item = yield* serializeProp(array, String(i), array[i])
       path.pop()
-      // Despite its type, `JSON.stringify()` returns `undefined` for values such as `undefined`
+      // Omitted array elements (e.g. a Symbol or `replacement: undefined`) serialize as null in JSON
       items.push(item ?? 'null')
     }
     leave(array)
@@ -165,10 +165,6 @@ function serialize(root: unknown, options: Options): Serialize {
 }
 
 function copySorted(object: Iterable): Iterable {
-  // Without a prototype, `__proto__` is a regular key
-  const copy: Iterable = Object.create(null)
-  for (const key of Object.keys(object).sort()) {
-    copy[key] = object[key]
-  }
-  return copy
+  const keys = Object.keys(object).sort()
+  return Object.fromEntries(keys.map((key) => [key, object[key]]))
 }
