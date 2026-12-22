@@ -35,6 +35,9 @@ type Serialize = Resumable<ReplacerResult, string>
 
 const typesReversed = types.slice().reverse()
 
+// Bounds recursive async serializer() calls, since await unwinds the JS call stack
+const MAX_SERIALIZER_DEPTH = 100
+
 /** Same as `stringify()`, but `replacer()` can be async. */
 async function stringifyAsync_experimental(value: unknown, options: Options = {}): Promise<string> {
   const { htmlScriptSafe = true } = options
@@ -42,7 +45,7 @@ async function stringifyAsync_experimental(value: unknown, options: Options = {}
   return escapeHtmlScript(serialized, htmlScriptSafe)
 }
 
-function serialize(root: unknown, options: Options): Serialize {
+function serialize(root: unknown, options: Options, depth = 0): Serialize {
   const { forbidReactElements, space = 0, valueName, sortObjectKeys, replacer } = options
   // Same clamping as `JSON.stringify()`
   const indent = ' '.repeat(Math.max(0, Math.min(10, space)))
@@ -54,8 +57,9 @@ function serialize(root: unknown, options: Options): Serialize {
 
   return serializeProp({ '': root }, '', root)
 
-  function serializer(val: unknown): Promise<string> {
-    return runAsync(serialize(val, options))
+  async function serializer(val: unknown): Promise<string> {
+    if (depth >= MAX_SERIALIZER_DEPTH) throw new TypeError('Converting circular structure to JSON')
+    return runAsync(serialize(val, options, depth + 1))
   }
 
   function* serializeProp(holder: object, key: string, value: unknown): Serialize {
