@@ -55,19 +55,17 @@ const types: readonly Type<any, any>[] = [
       return new RegExp(pattern, flags)
     },
   }),
-  ts({
+  tsNested({
     is: (val) => val instanceof Map,
-    match: (str) => str.startsWith('!Map:'),
-    serialize: (val: Map<unknown, unknown>, serializer: (val: [unknown, unknown][]) => string) =>
-      '!Map:' + serializer(Array.from(val.entries())),
-    deserialize: (str, parser) => new Map(parser(str.slice('!Map:'.length))),
+    prefix: '!Map:',
+    to: (val: Map<unknown, unknown>) => Array.from(val.entries()),
+    from: (entries: [unknown, unknown][]) => new Map(entries),
   }),
-  ts({
+  tsNested({
     is: (val) => val instanceof Set,
-    match: (str) => str.startsWith('!Set:'),
-    serialize: (val: Set<unknown>, serializer: (val: unknown[]) => string) =>
-      '!Set:' + serializer(Array.from(val.values())),
-    deserialize: (str, parser) => new Set(parser(str.slice('!Set:'.length))),
+    prefix: '!Set:',
+    to: (val: Set<unknown>) => Array.from(val.values()),
+    from: (values: unknown[]) => new Set(values),
   }),
   ts({
     is: (val) => val instanceof Uint8Array,
@@ -84,16 +82,46 @@ const types: readonly Type<any, any>[] = [
   }),
 ] as const
 
-type Type<ValueType, IntermediateType> = {
-  is: (val: unknown) => asserts val is ValueType
+type LeafType<ValueType> = {
+  is: (val: unknown) => boolean
+  match: (str: string) => boolean
+  serialize: (val: ValueType) => string
+  deserialize: (str: string) => ValueType
+  nested?: undefined
+}
+
+type NestedSpec<ValueType, IntermediateType> = {
+  prefix: string
+  to: (val: ValueType) => IntermediateType
+  from: (val: IntermediateType) => ValueType
+}
+
+type NestedType<ValueType, IntermediateType> = {
+  is: (val: unknown) => boolean
   match: (str: string) => boolean
   serialize: (val: ValueType, serializer: (val: IntermediateType) => string) => string
   deserialize: (str: string, parser: (str: string) => IntermediateType) => ValueType
+  nested: NestedSpec<ValueType, IntermediateType>
 }
 
+type Type<ValueType, IntermediateType = never> = LeafType<ValueType> | NestedType<ValueType, IntermediateType>
+
 // Type check
-function ts<T, IntermediateType>(t: Type<T, IntermediateType>) {
+function ts<T>(t: LeafType<T>): LeafType<T> {
   return t
+}
+
+function tsNested<T, IntermediateType>(
+  def: { is: (val: unknown) => boolean } & NestedSpec<T, IntermediateType>,
+): NestedType<T, IntermediateType> {
+  const { is, prefix, to, from } = def
+  return {
+    is,
+    match: (str) => str.startsWith(prefix),
+    serialize: (val, serializer) => prefix + serializer(to(val)),
+    deserialize: (str, parser) => from(parser(str.slice(prefix.length))),
+    nested: { prefix, to, from },
+  }
 }
 
 // base64url without padding: no `/` for `htmlScriptSafe` to escape

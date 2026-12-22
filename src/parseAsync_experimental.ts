@@ -63,17 +63,13 @@ function* revive(value: string, options: Options, path: readonly string[]): Tran
 function* deserialize(value: string, options: Options): Transform {
   // All built-in types start with `!`
   if (!value.startsWith('!')) return value
-  if (value.startsWith('!Map:')) {
-    const entries = yield* transformNested(value.slice('!Map:'.length), options)
-    return new Map(entries as [unknown, unknown][])
-  }
-  if (value.startsWith('!Set:')) {
-    const values = yield* transformNested(value.slice('!Set:'.length), options)
-    return new Set(values as unknown[])
-  }
-  // Only `Map` and `Set` use the parser passed to `deserialize()`
   for (const type of types) {
-    if (type.match(value)) return type.deserialize(value, JSON.parse)
+    if (!type.match(value)) continue
+    if (type.nested) {
+      const inner = yield* transformNested(value.slice(type.nested.prefix.length), options)
+      return type.nested.from(inner)
+    }
+    return type.deserialize(value)
   }
   return value
 }

@@ -70,17 +70,13 @@ function serialize(root: unknown, options: Options): Serialize {
 
     if (!isResolved) {
       assertSerializable(value)
-      if (value instanceof Map) {
-        const entries = yield* serializeNested(value)
-        return JSON.stringify('!Map:' + entries)
-      }
-      if (value instanceof Set) {
-        const values = yield* serializeNested(value)
-        return JSON.stringify('!Set:' + values)
-      }
-      // Only `Map` and `Set` use the serializer passed to `serialize()`
       for (const type of typesReversed) {
-        if (Boolean(type.is(value))) return JSON.stringify(type.serialize(value, JSON.stringify))
+        if (!type.is(value)) continue
+        if (type.nested) {
+          const inner = yield* serializeNested(value, type.nested.to(value))
+          return JSON.stringify(type.nested.prefix + inner)
+        }
+        return JSON.stringify(type.serialize(value))
       }
     }
 
@@ -89,14 +85,13 @@ function serialize(root: unknown, options: Options): Serialize {
     return JSON.stringify(value)
   }
 
-  function* serializeNested(value: Map<unknown, unknown> | Set<unknown>): Serialize {
-    enter(value)
-    const items = [...value]
+  function* serializeNested(owner: unknown, items: unknown): Serialize {
+    enter(owner)
     const pathOuter = path
     path = []
     const serialized = yield* serializeProp({ '': items }, '', items)
     path = pathOuter
-    leave(value)
+    leave(owner)
     return serialized
   }
 
